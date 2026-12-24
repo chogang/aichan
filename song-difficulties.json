@@ -568,5 +568,10 @@
   "alive": [{"difficulty":"PST","level":"4"},{"difficulty":"PRS","level":"7+"},{"difficulty":"FTR","level":"10"}],
   "hascome": [{"difficulty":"PST","level":"4"},{"difficulty":"PRS","level":"7"},{"difficulty":"FTR","level":"9"},{"difficulty":"ETR","level":"10"}],
   "opspectheme": [{"difficulty":"PST","level":"4"},{"difficulty":"PRS","level":"7"},{"difficulty":"FTR","level":"9"},{"difficulty":"ETR","level":"10+"}],
-  "somniomancer": [{"difficulty":"PST","level":"5"},{"difficulty":"PRS","level":"8"},{"difficulty":"FTR","level":"9+"},{"difficulty":"ETR","level":"10+"}]
+  "somniomancer": [{"difficulty":"PST","level":"5"},{"difficulty":"PRS","level":"8"},{"difficulty":"FTR","level":"9+"},{"difficulty":"ETR","level":"10+"}],
+  "bittertimes": [{"difficulty":"PST","level":"3"},{"difficulty":"PRS","level":"6"},{"difficulty":"FTR","level":"8"},{"difficulty":"ETR","level":"9+"}],
+  "dancingmoon": [{"difficulty":"PST","level":"3"},{"difficulty":"PRS","level":"6"},{"difficulty":"FTR","level":"8"},{"difficulty":"ETR","level":"9"}],
+  "macchitodoncho": [{"difficulty":"PST","level":"4"},{"difficulty":"PRS","level":"7+"},{"difficulty":"FTR","level":"9"},{"difficulty":"ETR","level":"10"}],
+  "everything": [{"difficulty":"PST","level":"4"},{"difficulty":"PRS","level":"7"},{"difficulty":"FTR","level":"8+"},{"difficulty":"ETR","level":"10"}],
+  "raiden": [{"difficulty":"PST","level":"4"},{"difficulty":"PRS","level":"7+"},{"difficulty":"FTR","level":"9"},{"difficulty":"ETR","level":"10"}]
 }

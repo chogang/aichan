@@ -5803,6 +5803,57 @@
       "artist": "Crywolf",
       "set": "arknights",
       "purchase": "arknights"
+    },
+    {
+      "idx": 571,
+      "id": "bittertimes",
+      "title_localized": {
+        "en": "Bitter Times"
+      },
+      "artist": "celesti whispers & Patricia Taxxon",
+      "set": "extend_4",
+      "purchase": "extend_4"
+    },
+    {
+      "idx": 572,
+      "id": "dancingmoon",
+      "title_localized": {
+        "en": "Dancing on the Moon"
+      },
+      "artist": "roop",
+      "set": "extend_4",
+      "purchase": "extend_4"
+    },
+    {
+      "idx": 573,
+      "id": "macchitodoncho",
+      "title_localized": {
+        "en": "Match to Doncho",
+        "ja": "燐寸と緞帳"
+      },
+      "artist": "Juka_Box feat. 綜花",
+      "set": "extend_4",
+      "purchase": "extend_4"
+    },
+    {
+      "idx": 574,
+      "id": "everything",
+      "title_localized": {
+        "en": "Everything"
+      },
+      "artist": "Avans",
+      "set": "single",
+      "purchase": "everything"
+    },
+    {
+      "idx": 575,
+      "id": "raiden",
+      "title_localized": {
+        "en": "Rαiden"
+      },
+      "artist": "WHITEFISTS feat. 相宮零",
+      "set": "single",
+      "purchase": "raiden"
     }
   ],
   "packNames": {
