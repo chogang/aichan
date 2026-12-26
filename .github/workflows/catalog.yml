@@ -8,6 +8,7 @@ on:
     paths:
       - uploads/**
       - song-jackets.json
+      - docs/index.html
       - scripts/**
       - verify-api.mjs
       - .github/workflows/catalog.yml
@@ -19,6 +20,10 @@ on:
         description: Refresh jackets from the official rankings
         type: boolean
         default: false
+      version:
+        description: Arcaea version shown on the viewer (e.g. 7.3.10)
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -34,6 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -42,14 +48,28 @@ jobs:
         if: hashFiles('uploads/songlist.json') != ''
         with:
           python-version: '3.12'
+      - name: Resolve viewer version
+        id: viewer_version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/resolve-viewer-version.cjs
       - name: Validate the uploaded catalog
+        env:
+          VIEWER_VERSION: ${{ steps.viewer_version.outputs.version }}
         run: |
+          version_args=()
+          if [[ -n "$VIEWER_VERSION" ]]; then version_args=(--version "$VIEWER_VERSION"); fi
           if [[ -f uploads/songlist.json ]]; then
-            args=(uploads/songlist.json)
+            args=("${version_args[@]}" uploads/songlist.json)
             if [[ -f uploads/packlist.json ]]; then args+=(uploads/packlist.json); fi
             node scripts/update-catalog.cjs "${args[@]}"
             python -m pip install fonttools==4.60.1
             python scripts/build-share-font.py --refresh
+          elif [[ -n "$VIEWER_VERSION" ]]; then
+            node scripts/update-catalog.cjs "${version_args[@]}"
           fi
           node scripts/update-catalog.cjs --refresh-jackets
           node verify-api.mjs
@@ -79,14 +99,27 @@ jobs:
         if: hashFiles('uploads/songlist.json') != ''
         with:
           python-version: '3.12'
+      - name: Resolve viewer version
+        id: viewer_version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/resolve-viewer-version.cjs
       - name: Regenerate the catalog
+        env:
+          VIEWER_VERSION: ${{ steps.viewer_version.outputs.version }}
         run: |
+          version_args=()
+          if [[ -n "$VIEWER_VERSION" ]]; then version_args=(--version "$VIEWER_VERSION"); fi
           if [[ -f uploads/songlist.json ]]; then
-            args=(uploads/songlist.json)
+            args=("${version_args[@]}" uploads/songlist.json)
             if [[ -f uploads/packlist.json ]]; then args+=(uploads/packlist.json); fi
             node scripts/update-catalog.cjs "${args[@]}"
             python -m pip install fonttools==4.60.1
             python scripts/build-share-font.py --refresh
+          elif [[ -n "$VIEWER_VERSION" ]]; then
+            node scripts/update-catalog.cjs "${version_args[@]}"
           fi
       - name: Refresh jacket hashes from the official rankings
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh_jackets)

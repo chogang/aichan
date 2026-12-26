@@ -63,8 +63,8 @@ node aichan-recommend.js --seed 20775
 각 곡의 `difficulties` 배열이 포함된 게임의 전체 `songlist.json`을 [`uploads/`](uploads/)에 업로드합니다. 팩 이름이나 상위 팩 관계가 바뀌었다면 `uploads/packlist.json`도 추가합니다. 업로드된 팩 목록이 없으면 기존 이름을 재사용하고, 이름을 알 수 없는 새 팩은 ID로 표시합니다.
 
 1. 업로드한 파일로 풀 리퀘스트를 열어 데이터를 미리 검증합니다.
-2. `main`에 병합하면 **Validate and publish the song catalog**가 다시 검증한 뒤 생성된 카탈로그와 글꼴 변경을 커밋하고 뷰어를 GitHub Pages에 배포합니다.
-3. 워크플로우 실행 결과에서 배포를 확인합니다. Cloudflare의 JSON API와 공유 서비스를 자동 배포하려면 GitHub Actions 변수 `CLOUDFLARE_ACCOUNT_ID`와 Cloudflare Pages 편집 권한을 가진 `CLOUDFLARE_API_TOKEN` 시크릿이 필요합니다. 배포를 건너뛰면 실행 결과에 표시되며, 설정 후 **Run workflow**로 다시 실행할 수 있습니다. [워크플로우 실행 내역](https://github.com/chogang/aichan/actions/workflows/catalog.yml) · [Cloudflare 토큰 설정](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/)
+2. `main`에 병합하면 **Validate and publish the song catalog**가 다시 검증한 뒤 생성된 카탈로그와 글꼴 변경을 커밋하고 뷰어를 GitHub Pages에 배포합니다. `uploads/songlist.json`이나 `uploads/packlist.json`을 바꿀 때 커밋 메시지나 풀 리퀘스트 제목에 게임 버전(예: `v7.3.10 update`)을 포함하면 뷰어의 단일 `version` 값(상단 배지·하단 안내 문구·텍스트 내보내기)도 함께 갱신됩니다.
+3. 워크플로우 실행 결과에서 배포를 확인합니다. 버전만 수동으로 바꾸려면 **Run workflow**의 `version` 입력을 사용하세요. Cloudflare의 JSON API와 공유 서비스를 자동 배포하려면 GitHub Actions 변수 `CLOUDFLARE_ACCOUNT_ID`와 Cloudflare Pages 편집 권한을 가진 `CLOUDFLARE_API_TOKEN` 시크릿이 필요합니다. 배포를 건너뛰면 실행 결과에 표시되며, 설정 후 **Run workflow**로 다시 실행할 수 있습니다. [워크플로우 실행 내역](https://github.com/chogang/aichan/actions/workflows/catalog.yml) · [Cloudflare 토큰 설정](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/)
 
 | 경로 | 역할 |
 |---|---|
@@ -75,11 +75,12 @@ node aichan-recommend.js --seed 20775
 | `functions/`, `api-public/`, `share-public/` | Cloudflare 함수와 배포 폴더 |
 | `scripts/`, `share-assets/`, `.github/workflows/` | 데이터 갱신 도구, 카드 글꼴, CI/CD |
 
-같은 변환을 로컬에서도 실행할 수 있습니다. 팩 목록 인자는 선택 사항입니다.
+같은 변환을 로컬에서도 실행할 수 있습니다. 팩 목록 인자와 `--version` 옵션은 선택 사항이며, `--version`만 지정하면 뷰어 표시 버전만 변경합니다.
 
 ```sh
-node scripts/update-catalog.cjs --dry-run FULL_SONGLIST.json PACKLIST.json
-node scripts/update-catalog.cjs FULL_SONGLIST.json PACKLIST.json
+node scripts/update-catalog.cjs --dry-run --version 7.3.10 FULL_SONGLIST.json PACKLIST.json
+node scripts/update-catalog.cjs --version 7.3.10 FULL_SONGLIST.json PACKLIST.json
+node scripts/update-catalog.cjs --version 7.3.10
 node verify-api.mjs
 ```
 
