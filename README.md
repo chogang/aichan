@@ -63,8 +63,8 @@ Deploy `api-public` to the `arcaea-aichan-api` Pages project and `share-public` 
 Upload the complete game `songlist.json` to [`uploads/`](uploads/), including each song's `difficulties` array. Add `uploads/packlist.json` when pack display names or relationships change. With no uploaded pack list, the converter reuses known names and marks new IDs as missing display names.
 
 1. Open a pull request with the uploaded files to validate them before publishing.
-2. Merge to `main`. **Validate and publish the song catalog** validates the inputs again, commits the generated catalog and any font updates, and deploys the viewer to GitHub Pages.
-3. Check the workflow run for deployment results. The Cloudflare job deploys the JSON API and share service when the repository has a `CLOUDFLARE_ACCOUNT_ID` Actions variable and a `CLOUDFLARE_API_TOKEN` Actions secret with Cloudflare Pages Edit access. The workflow reports when it skips those deployments. Use **Run workflow** to retry them after configuring the credentials. [Workflow runs](https://github.com/chogang/aichan/actions/workflows/catalog.yml) · [Cloudflare token setup](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/)
+2. Merge to `main`. **Validate and publish the song catalog** validates the inputs again, commits the generated catalog and any font updates, and deploys the viewer to GitHub Pages. When `uploads/songlist.json` or `uploads/packlist.json` changes, include the game version (for example, `v7.3.10 update`) in the commit message or pull request title to update the single viewer `version` value used by the header badge, footer notice, and text export.
+3. Check the workflow run for deployment results. To update only the displayed version manually, use the `version` input in **Run workflow**. The Cloudflare job deploys the JSON API and share service when the repository has a `CLOUDFLARE_ACCOUNT_ID` Actions variable and a `CLOUDFLARE_API_TOKEN` Actions secret with Cloudflare Pages Edit access. The workflow reports when it skips those deployments. Use **Run workflow** to retry them after configuring the credentials. [Workflow runs](https://github.com/chogang/aichan/actions/workflows/catalog.yml) · [Cloudflare token setup](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/)
 
 | Path | Role |
 |---|---|
@@ -75,11 +75,12 @@ Upload the complete game `songlist.json` to [`uploads/`](uploads/), including ea
 | `functions/`, `api-public/`, `share-public/` | Cloudflare handlers and publishing directories. |
 | `scripts/`, `share-assets/`, `.github/workflows/` | Catalog and font tools, card fonts, and CI/CD. |
 
-The update script also runs locally. The pack list argument is optional.
+The update script also runs locally. Both the pack list argument and `--version` are optional; passing `--version` alone updates only the displayed viewer version.
 
 ```sh
-node scripts/update-catalog.cjs --dry-run FULL_SONGLIST.json PACKLIST.json
-node scripts/update-catalog.cjs FULL_SONGLIST.json PACKLIST.json
+node scripts/update-catalog.cjs --dry-run --version 7.3.10 FULL_SONGLIST.json PACKLIST.json
+node scripts/update-catalog.cjs --version 7.3.10 FULL_SONGLIST.json PACKLIST.json
+node scripts/update-catalog.cjs --version 7.3.10
 node verify-api.mjs
 ```
 

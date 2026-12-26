@@ -9,8 +9,43 @@ const kinds = new Map([[0, 'PST'], [1, 'PRS'], [2, 'FTR'], [4, 'ETR'], [3, 'BYD'
 const kindOrder = [...kinds.keys()];
 const idPattern = /^[a-zA-Z0-9_.-]+$/;
 const jacketPattern = /^[a-f0-9]{32}$/;
+const versionPattern = /^\d{1,2}\.\d+(?:\.\d+)?[a-z]?$/;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const fail = text => { throw new Error(text); };
+
+function normalizeVersion(value) {
+  if (typeof value !== 'string') fail(`Invalid viewer version: ${value}`);
+  const trimmed = value.trim().replace(/^v(?=\d)/i, '').toLowerCase();
+  if (!versionPattern.test(trimmed)) fail(`Invalid viewer version: ${value}`);
+  return trimmed;
+}
+
+function extractVersionFromLine(line) {
+  const explicit = line.match(/(?:^|[\s([:/-])(?:arcaea\s+v?|v)(\d{1,2}\.\d+(?:\.\d+)?[a-z]?)(?![0-9A-Za-z._-])/i);
+  if (explicit) return normalizeVersion(explicit[1]);
+  const bare = line.match(/(?<![0-9A-Za-z._-])(\d{1,2}\.\d+\.\d+[a-z]?)(?![0-9A-Za-z._-])/);
+  if (bare) return normalizeVersion(bare[1]);
+  return undefined;
+}
+
+function extractVersionFromText(text) {
+  if (typeof text !== 'string' || !text.trim()) return undefined;
+  const lines = text.split(/\r?\n/);
+  const subjectIndex = lines.findIndex(line => line.trim());
+  if (subjectIndex === -1) return undefined;
+  const subjectVersion = extractVersionFromLine(lines[subjectIndex]);
+  if (subjectVersion) return subjectVersion;
+  const body = lines.slice(subjectIndex + 1).join('\n');
+  return body ? extractVersionFromLine(body) : undefined;
+}
+
+function extractVersionFromMessages(messages) {
+  for (const message of messages) {
+    const version = extractVersionFromText(message);
+    if (version) return version;
+  }
+  return undefined;
+}
 
 function encodeCatalog(catalog) {
   const key = randomBytes(32);
@@ -26,7 +61,7 @@ function readViewerCatalog(html) {
   const decipher = createDecipheriv('aes-256-gcm', bytes.subarray(0, 32), bytes.subarray(32, 44));
   decipher.setAuthTag(bytes.subarray(-16));
   const catalog = JSON.parse(Buffer.concat([decipher.update(bytes.subarray(44, -16)), decipher.final()]).toString('utf8'));
-  if (catalog.format !== 1 || !Array.isArray(catalog.songs) || !object(catalog.metadata)) fail('Unsupported viewer catalog format');
+  if (catalog.format !== 1 || typeof catalog.version !== 'string' || !versionPattern.test(catalog.version) || !Array.isArray(catalog.songs) || !object(catalog.metadata)) fail('Unsupported viewer catalog format');
   return catalog;
 }
 
@@ -152,16 +187,17 @@ function publishFiles(files) {
   }
 }
 
-function updateCatalog(songPath, packPath, dryRun, directory = root) {
+function updateCatalog(songPath, packPath, dryRun, directory = root, version) {
   const htmlPath = path.join(directory, 'docs', 'index.html');
   const cliPath = path.join(directory, 'songlist.json');
   const difficultyPath = path.join(directory, 'song-difficulties.json');
   const html = fs.readFileSync(htmlPath, 'utf8');
   const previous = readViewerCatalog(html);
+  const nextVersion = version === undefined ? previous.version : normalizeVersion(version);
   const { songs, packNames, metadata, difficulties } = convert(readJSON(songPath), packPath === undefined ? undefined : readJSON(packPath), previous, readSongJackets(directory));
   const serialize = (value, spaces) => JSON.stringify(value, null, spaces) + '\n';
   const cliCatalog = { songs, packNames };
-  const newCatalog = { format: 1, songs, metadata };
+  const newCatalog = { format: 1, version: nextVersion, songs, metadata };
   const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const newHtml = equal(previous, newCatalog) ? html : replaceViewerCatalog(html, newCatalog);
   const cli = fs.readFileSync(cliPath, 'utf8');
@@ -172,15 +208,22 @@ function updateCatalog(songPath, packPath, dryRun, directory = root) {
     [htmlPath, html, newHtml]
   ].filter(([, before, after]) => before !== after);
   if (!dryRun) publishFiles(changed);
-  return { count: songs.length, files: changed.map(([file]) => path.relative(directory, file)) };
+  return { count: songs.length, version: nextVersion, files: changed.map(([file]) => path.relative(directory, file)) };
 }
 
-function refreshJackets(dryRun, directory = root) {
+function refreshJackets(dryRun, directory = root, version) {
   const htmlPath = path.join(directory, 'docs', 'index.html');
   const html = fs.readFileSync(htmlPath, 'utf8');
   const catalog = readViewerCatalog(html);
   const jackets = readSongJackets(directory, true);
   let changed = false;
+  if (version !== undefined) {
+    const nextVersion = normalizeVersion(version);
+    if (catalog.version !== nextVersion) {
+      catalog.version = nextVersion;
+      changed = true;
+    }
+  }
   for (const { id } of catalog.songs) {
     const metadata = catalog.metadata[id];
     if (!Object.hasOwn(catalog.metadata, id) || !object(metadata)) fail(`Missing viewer metadata for ${id}`);
@@ -194,17 +237,60 @@ function refreshJackets(dryRun, directory = root) {
     const updated = replaceViewerCatalog(html, catalog);
     if (!dryRun) publishFiles([[htmlPath, html, updated]]);
   }
-  return { count: catalog.songs.length, files: changed ? [path.relative(directory, htmlPath)] : [] };
+  return { count: catalog.songs.length, version: catalog.version, files: changed ? [path.relative(directory, htmlPath)] : [] };
+}
+
+function updateViewerVersion(version, dryRun, directory = root) {
+  const htmlPath = path.join(directory, 'docs', 'index.html');
+  const html = fs.readFileSync(htmlPath, 'utf8');
+  const catalog = readViewerCatalog(html);
+  const nextVersion = normalizeVersion(version);
+  if (catalog.version === nextVersion) {
+    return { count: catalog.songs.length, version: nextVersion, files: [] };
+  }
+  const updated = replaceViewerCatalog(html, { ...catalog, version: nextVersion });
+  if (!dryRun) publishFiles([[htmlPath, html, updated]]);
+  return { count: catalog.songs.length, version: nextVersion, files: [path.relative(directory, htmlPath)] };
 }
 
 if (require.main === module) {
+  const usage = 'Usage: node scripts/update-catalog.cjs [--dry-run] [--version VERSION] {FULL_SONGLIST.json [PACKLIST.json] | --refresh-jackets | --version VERSION}';
   try {
     const args = process.argv.slice(2);
-    const dryRun = args[0] === '--dry-run';
-    if (dryRun) args.shift();
-    const jacketsOnly = args.length === 1 && args[0] === '--refresh-jackets';
-    if (!jacketsOnly && (args.length < 1 || args.length > 2 || args.some(arg => arg.startsWith('--')))) fail('Usage: node scripts/update-catalog.cjs [--dry-run] {FULL_SONGLIST.json [PACKLIST.json] | --refresh-jackets}');
-    const { count, files } = jacketsOnly ? refreshJackets(dryRun) : updateCatalog(args[0], args[1], dryRun);
+    let dryRun = false;
+    let jacketsOnly = false;
+    let version;
+    const positional = [];
+    for (let i = 0; i < args.length; i++) {
+      const arg = args[i];
+      if (arg === '--dry-run') {
+        dryRun = true;
+      } else if (arg === '--refresh-jackets') {
+        jacketsOnly = true;
+      } else if (arg === '--version' || arg.startsWith('--version=')) {
+        if (version !== undefined) fail('Duplicate --version option');
+        const value = arg === '--version' ? args[++i] : arg.slice('--version='.length);
+        if (value === undefined) fail(usage);
+        version = value;
+      } else if (arg.startsWith('--')) {
+        fail(usage);
+      } else {
+        positional.push(arg);
+      }
+    }
+    let result;
+    if (jacketsOnly) {
+      if (positional.length !== 0) fail(usage);
+      result = refreshJackets(dryRun, root, version);
+    } else if (positional.length === 0) {
+      if (version === undefined) fail(usage);
+      result = updateViewerVersion(version, dryRun, root);
+    } else if (positional.length >= 1 && positional.length <= 2) {
+      result = updateCatalog(positional[0], positional[1], dryRun, root, version);
+    } else {
+      fail(usage);
+    }
+    const { count, files } = result;
     console.log(`${count} songs validated. ${files.length ? `${dryRun ? 'Would update' : 'Updated'} ${files.join(', ')}` : 'No catalog changes.'}`);
   } catch (error) {
     console.error(error.message);
@@ -212,4 +298,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { convert, encodeCatalog, readJSON, readSongJackets, readViewerCatalog, updateCatalog, refreshJackets };
+module.exports = { convert, encodeCatalog, extractVersionFromMessages, extractVersionFromText, normalizeVersion, readJSON, readSongJackets, readViewerCatalog, refreshJackets, updateCatalog, updateViewerVersion, versionPattern };
